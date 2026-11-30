@@ -25,6 +25,7 @@ use App\Http\Controllers\MockExamQuestionController;
 use App\Http\Controllers\MockExamSessionController;
 use App\Http\Controllers\MockExamSessionMonitorController;
 use App\Http\Controllers\PartController;
+use App\Http\Controllers\QaThreadController;
 use App\Http\Controllers\QuestionCategoryController;
 use App\Http\Controllers\QuizHistoryController;
 use App\Http\Controllers\QuizStatsController;
@@ -417,6 +418,40 @@ Route::middleware(['auth', 'role:student,coach', 'active-learning'])->group(func
 });
 
 // ============================================================
+// 受講生・コーチ共有 — QA質問掲示板
+// ============================================================
+Route::middleware(['auth', 'role:student,coach', 'active-learning'])->group(function () {
+    Route::get('qa-board', [QaThreadController::class, 'index'])
+        ->name('qa-board.index');
+    Route::get('qa-board/create', [QaThreadController::class, 'create'])
+        ->middleware('role:student')
+        ->name('qa-board.create');
+    Route::post('qa-board', [QaThreadController::class, 'store'])
+        ->middleware('role:student')
+        ->name('qa-board.store');
+    Route::get('qa-board/{thread}', [QaThreadController::class, 'show'])
+        ->name('qa-board.show');
+    Route::get('qa-board/{thread}/edit', [QaThreadController::class, 'edit'])
+        ->name('qa-board.edit');
+    Route::patch('qa-board/{thread}', [QaThreadController::class, 'update'])
+        ->name('qa-board.update');
+    Route::delete('qa-board/{thread}', [QaThreadController::class, 'destroy'])
+        ->name('qa-board.destroy');
+    Route::post('qa-board/{thread}/resolve', [QaThreadController::class, 'resolve'])
+        ->name('qa-board.resolve');
+    Route::post('qa-board/{thread}/unresolve', [QaThreadController::class, 'unResolve'])
+        ->name('qa-board.unresolve');
+    Route::post('qa-board/{thread}/replies', [QaThreadController::class, 'storeReply'])
+        ->name('qa-board.replies.store');
+    Route::get('qa-board/{thread}/replies/{reply}/edit', [QaThreadController::class, 'editReply'])
+        ->name('qa-board.replies.edit');
+    Route::patch('qa-board/{thread}/replies/{reply}', [QaThreadController::class, 'updateReply'])
+        ->name('qa-board.replies.update');
+    Route::delete('qa-board/{thread}/replies/{reply}', [QaThreadController::class, 'destroyReply'])
+        ->name('qa-board.replies.destroy');
+});
+
+// ============================================================
 // コーチ専用 — chat 未読あり一覧
 // ============================================================
 Route::middleware(['auth', 'role:coach', 'active-learning'])->group(function () {
@@ -432,6 +467,20 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
         ->name('admin.chat-rooms.index');
     Route::get('chat-rooms/{room}', [ChatRoomController::class, 'show'])
         ->name('admin.chat-rooms.show');
+});
+
+// ============================================================
+// 管理者専用 — QA質問掲示板モデレーション
+// ============================================================
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('qa-board', [QaThreadController::class, 'adminIndex'])
+        ->name('admin.qa-board.index');
+    Route::get('qa-board/{thread}', [QaThreadController::class, 'adminShow'])
+        ->name('admin.qa-board.show');
+    Route::delete('qa-board/{thread}', [QaThreadController::class, 'adminDestroy'])
+        ->name('admin.qa-board.destroy');
+    Route::delete('qa-board/{thread}/replies/{reply}', [QaThreadController::class, 'adminDestroyReply'])
+        ->name('admin.qa-board.replies.destroy');
 });
 
 // ============================================================

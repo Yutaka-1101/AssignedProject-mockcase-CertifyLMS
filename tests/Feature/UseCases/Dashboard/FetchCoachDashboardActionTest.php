@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\UseCases\Dashboard;
 
+use App\Enums\CertificationStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\MeetingStatus;
+use App\Enums\QaThreadStatus;
 use App\Models\Certification;
 use App\Models\Enrollment;
 use App\Models\LearningSession;
 use App\Models\Meeting;
+use App\Models\QaThread;
 use App\Models\User;
 use App\Services\ChatUnreadCountService;
 use App\UseCases\Dashboard\FetchCoachDashboardAction;
@@ -136,6 +139,44 @@ class FetchCoachDashboardActionTest extends TestCase
         $vm = app(FetchCoachDashboardAction::class)($coach);
 
         $this->assertNull($vm->unreadChatCount);
+    }
+
+    public function test_archiving_certification_excludes_unanswered_questions(): void
+    {
+        $coach = User::factory()->coach()->inProgress()
+            ->create(['name' => 'コーチ 花子']);
+
+        $certification = Certification::factory()->published()->create();
+        $this->attachCoach($certification, $coach);
+
+        $thread = QaThread::factory()->create([
+            'certification_id' => $certification->id,
+            'title' => '試験に向けた学習計画の質問',
+            'status' => QaThreadStatus::Unresolved,
+        ]);
+
+        // 公開中は、件数・一覧に含まれる。
+        $viewModel = app(FetchCoachDashboardAction::class)($coach);
+
+        $this->assertSame(1, $viewModel->unansweredQaCount);
+        $this->assertNotNull($viewModel->recentQaThreads);
+        $this->assertSame(
+            [$thread->id],
+            $viewModel->recentQaThreads->modelKeys()
+        );
+
+        // 担当関係と質問を残したまま、資格を公開停止にする。
+        $certification->update([
+            'status' => CertificationStatus::Archived,
+            'archived_at' => now(),
+        ]);
+
+        $viewModel = app(FetchCoachDashboardAction::class)($coach);
+
+        $this->assertSame(0, $viewModel->unansweredQaCount);
+        $this->assertNotNull($viewModel->recentQaThreads);
+        $this->assertCount(0, $viewModel->recentQaThreads);
+        $this->assertDatabaseHas('qa_threads', ['id' => $thread->id]);
     }
 
     private function attachCoach(Certification $certification, User $coach): void
