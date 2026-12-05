@@ -14,6 +14,7 @@ use App\Models\Invitation;
 use App\Models\LearningHourTarget;
 use App\Models\LearningSession;
 use App\Models\Meeting;
+use App\Models\MeetingPack;
 use App\Models\MockExam;
 use App\Models\MockExamQuestion;
 use App\Models\MockExamSession;
@@ -39,6 +40,7 @@ use App\Policies\InvitationPolicy;
 use App\Policies\LearningHourTargetPolicy;
 use App\Policies\LearningSessionPolicy;
 use App\Policies\MeetingPolicy;
+use App\Policies\MeetingPackPolicy;
 use App\Policies\MeetingQuotaPolicy;
 use App\Policies\MockExamPolicy;
 use App\Policies\MockExamQuestionPolicy;
@@ -88,6 +90,7 @@ class AuthServiceProvider extends ServiceProvider
         Enrollment::class => EnrollmentPolicy::class,
         SectionProgress::class => SectionProgressPolicy::class,
         LearningSession::class => LearningSessionPolicy::class,
+        MeetingPack::class => MeetingPackPolicy::class,
         LearningHourTarget::class => LearningHourTargetPolicy::class,
         SectionQuestionAnswer::class => SectionQuestionAnswerPolicy::class,
         SectionQuestionAttempt::class => SectionQuestionAttemptPolicy::class,
