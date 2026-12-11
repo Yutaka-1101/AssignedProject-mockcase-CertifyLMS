@@ -19,6 +19,7 @@ use App\Models\MockExam;
 use App\Models\MockExamQuestion;
 use App\Models\MockExamSession;
 use App\Models\Part;
+use App\Models\Plan;
 use App\Models\QuestionCategory;
 use App\Models\QaReply;
 use App\Models\QaThread;
@@ -46,6 +47,7 @@ use App\Policies\MockExamPolicy;
 use App\Policies\MockExamQuestionPolicy;
 use App\Policies\MockExamSessionPolicy;
 use App\Policies\PartPolicy;
+use App\Policies\PlanPolicy;
 use App\Policies\PartViewPolicy;
 use App\Policies\QuestionCategoryPolicy;
 use App\Policies\QaReplyPolicy;
@@ -91,6 +93,7 @@ class AuthServiceProvider extends ServiceProvider
         SectionProgress::class => SectionProgressPolicy::class,
         LearningSession::class => LearningSessionPolicy::class,
         MeetingPack::class => MeetingPackPolicy::class,
+        Plan::class => PlanPolicy::class,
         LearningHourTarget::class => LearningHourTargetPolicy::class,
         SectionQuestionAnswer::class => SectionQuestionAnswerPolicy::class,
         SectionQuestionAttempt::class => SectionQuestionAttemptPolicy::class,
