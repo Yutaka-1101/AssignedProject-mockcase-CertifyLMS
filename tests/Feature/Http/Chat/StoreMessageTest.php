@@ -10,9 +10,12 @@ use App\Models\ChatMember;
 use App\Models\ChatRoom;
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Notifications\BusinessEventNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\TestCase;
 
 /**
@@ -50,6 +53,17 @@ class StoreMessageTest extends TestCase
         ChatMember::factory()->create(['chat_room_id' => $room->id, 'user_id' => $student->id]);
         ChatMember::factory()->create(['chat_room_id' => $room->id, 'user_id' => $coach->id]);
 
+        $mailChannel = $this->mock(MailChannel::class);
+        $mailChannel->shouldReceive('send')
+            ->once()
+            ->withArgs(function ($notifiable, $notification) use ($coach, $room): bool {
+                return $notifiable->is($coach)
+                    && $notification instanceof BusinessEventNotification
+                    && in_array('mail', $notification->via($notifiable), true)
+                    && $notification->notificationType === 'chat_message_received'
+                    && $notification->targetUrl === route('chat.show', $room, false);
+            });
+
         $response = $this->actingAs($student)
             ->post(route('chat.storeMessage', $room), ['body' => 'こんにちは、相談したいです。']);
 
@@ -58,6 +72,17 @@ class StoreMessageTest extends TestCase
             'chat_room_id' => $room->id,
             'sender_user_id' => $student->id,
             'body' => 'こんにちは、相談したいです。',
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $coach->id,
+            'type' => BusinessEventNotification::class,
+        ]);
+        $coachNotification = $coach->notifications()->firstOrFail();
+        $this->assertSame('chat_message_received', $coachNotification->data['notification_type']);
+        $this->assertSame(route('chat.show', $room, false), $coachNotification->data['url']);
+        $this->assertDatabaseMissing('notifications', [
+            'notifiable_id' => $student->id,
+            'type' => BusinessEventNotification::class,
         ]);
 
         Event::assertDispatched(ChatMessageSent::class);

@@ -10,7 +10,9 @@ use App\Models\CertificationCoachAssignment;
 use App\Models\QaReply;
 use App\Models\QaThread;
 use App\Models\User;
+use App\Notifications\BusinessEventNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -18,6 +20,39 @@ use Tests\TestCase;
 class ManagementAndValidationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_reply_notifies_only_thread_author(): void
+    {
+        Mail::fake();
+        $student = User::factory()->student()->inProgress()->create();
+        $coach = User::factory()->coach()->inProgress()->create();
+        $admin = User::factory()->admin()->create();
+        $certification = Certification::factory()->published()->create();
+        CertificationCoachAssignment::create([
+            'id' => (string) Str::ulid(),
+            'certification_id' => $certification->id,
+            'user_id' => $coach->id,
+            'assigned_by_user_id' => $admin->id,
+            'assigned_at' => now(),
+        ]);
+        $thread = QaThread::factory()->create([
+            'user_id' => $student->id,
+            'certification_id' => $certification->id,
+        ]);
+
+        $this->actingAs($coach)->post(route('qa-board.replies.store', $thread), [
+            'body' => '確認しました。',
+        ])->assertRedirect(route('qa-board.show', $thread));
+
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $student->id,
+            'type' => BusinessEventNotification::class,
+        ]);
+        $this->assertDatabaseMissing('notifications', [
+            'notifiable_id' => $coach->id,
+            'type' => BusinessEventNotification::class,
+        ]);
+    }
 
     public function test_student_can_create_update_resolve_and_unresolve_own_thread(): void
     {

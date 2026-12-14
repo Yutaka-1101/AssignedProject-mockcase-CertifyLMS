@@ -15,6 +15,7 @@ use App\Http\Requests\QaThread\UpdateRequest;
 use App\Models\Certification;
 use App\Models\QaReply;
 use App\Models\QaThread;
+use App\Services\BusinessNotificationService;
 use App\UseCases\QaThread\IndexAction;
 use App\UseCases\QaThread\ReplyStoreAction;
 use App\UseCases\QaThread\ReplyUpdateAction;
@@ -33,7 +34,7 @@ class QaThreadController extends Controller
             ->published()
             ->when(
                 $viewer->role === UserRole::Coach,
-                fn($query) => $query->assignedTo($viewer),
+                fn ($query) => $query->assignedTo($viewer),
             )
             ->orderBy('name')
             ->get();
@@ -72,7 +73,7 @@ class QaThreadController extends Controller
         $thread->load([
             'certification',
             'user',
-            'replies' => fn($query) => $query->with('user')->orderBy('created_at'),
+            'replies' => fn ($query) => $query->with('user')->orderBy('created_at'),
         ])->loadCount('replies');
 
         return view('qa-thread.show', ['thread' => $thread]);
@@ -93,9 +94,14 @@ class QaThreadController extends Controller
         return redirect()->route('qa-board.show', $thread);
     }
 
-    public function storeReply(QaThread $thread, ReplyStoreRequest $request, ReplyStoreAction $action): RedirectResponse
-    {
-        $action($request->user(), $thread, $request->validated());
+    public function storeReply(
+        QaThread $thread,
+        ReplyStoreRequest $request,
+        ReplyStoreAction $action,
+        BusinessNotificationService $notifications,
+    ): RedirectResponse {
+        $reply = $action($request->user(), $thread, $request->validated());
+        $notifications->qaReplyReceived($reply);
 
         return redirect()->route('qa-board.show', $thread);
     }
@@ -180,7 +186,7 @@ class QaThreadController extends Controller
         $thread->load([
             'certification',
             'user',
-            'replies' => fn($query) => $query->with('user')->orderBy('created_at'),
+            'replies' => fn ($query) => $query->with('user')->orderBy('created_at'),
         ])->loadCount('replies');
 
         return view('qa-thread.show', ['thread' => $thread]);

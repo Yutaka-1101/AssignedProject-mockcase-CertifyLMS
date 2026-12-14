@@ -10,6 +10,7 @@ use App\Http\Requests\Chat\IndexAsCoachRequest;
 use App\Http\Requests\Chat\IndexRequest;
 use App\Http\Requests\Chat\StoreMessageRequest;
 use App\Models\ChatRoom;
+use App\Services\BusinessNotificationService;
 use App\Services\ChatUnreadCountService;
 use App\UseCases\Chat\ShowAction;
 use App\UseCases\Chat\StoreMessageAction;
@@ -135,6 +136,7 @@ class ChatRoomController extends Controller
         ChatRoom $room,
         StoreMessageRequest $request,
         StoreMessageAction $action,
+        BusinessNotificationService $notifications,
     ): RedirectResponse {
         $user = $request->user();
 
@@ -145,7 +147,8 @@ class ChatRoomController extends Controller
             throw new CertificationCoachNotAssignedForChatException;
         }
 
-        $action($user, $room, $request->validated());
+        $message = $action($user, $room, $request->validated());
+        $notifications->chatMessageReceived($message);
 
         return redirect()
             ->route('chat.show', $room)
