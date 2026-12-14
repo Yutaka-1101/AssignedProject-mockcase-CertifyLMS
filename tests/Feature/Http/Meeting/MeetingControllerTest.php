@@ -11,9 +11,12 @@ use App\Models\CoachAvailability;
 use App\Models\Enrollment;
 use App\Models\Meeting;
 use App\Models\User;
+use App\Notifications\BusinessEventNotification;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\TestCase;
 
 class MeetingControllerTest extends TestCase
@@ -101,6 +104,17 @@ class MeetingControllerTest extends TestCase
         $enrollment = Enrollment::factory()->for($student, 'user')->for($certification)->learning()->create();
         $scheduledAt = now()->startOfDay()->next(Carbon::MONDAY)->setTime(10, 0); // 次の月曜 10:00(未来)
 
+        $mailChannel = $this->mock(MailChannel::class);
+        $mailChannel->shouldReceive('send')
+            ->once()
+            ->withArgs(function ($notifiable, $notification) use ($coach): bool {
+                return $notifiable->is($coach)
+                    && $notification instanceof BusinessEventNotification
+                    && in_array('mail', $notification->via($notifiable), true)
+                    && $notification->notificationType === 'meeting_reserved'
+                    && $notification->targetUrl === route('coach.meetings.index', [], false);
+            });
+
         $response = $this->actingAs($student)->post(route('meetings.store', $enrollment), [
             'scheduled_at' => $scheduledAt->format('Y-m-d\TH:i:s'),
             'topic' => '相談したい',
@@ -113,6 +127,18 @@ class MeetingControllerTest extends TestCase
             'enrollment_id' => $enrollment->id,
             'status' => MeetingStatus::Reserved->value,
         ]);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $coach->id,
+            'type' => BusinessEventNotification::class,
+        ]);
+        $coachNotification = $coach->notifications()->firstOrFail();
+        $this->assertSame('meeting_reserved', $coachNotification->data['notification_type']);
+        $this->assertSame(route('coach.meetings.index', [], false), $coachNotification->data['url']);
+        $this->assertDatabaseMissing('notifications', [
+            'notifiable_id' => $student->id,
+            'type' => BusinessEventNotification::class,
+        ]);
+
     }
 
     public function test_store_rejects_non_zero_minutes(): void
@@ -153,15 +179,37 @@ class MeetingControllerTest extends TestCase
     public function test_cancel_allows_owner(): void
     {
         $student = User::factory()->student()->inProgress()->create(['max_meetings' => 5]);
-        $coach = User::factory()->coach()->create();
+        $coach = User::factory()->coach()->inProgress()->create();
         $meeting = Meeting::factory()->reserved()->forCoach($coach)->forStudent($student)->create([
             'scheduled_at' => now()->addDays(3)->startOfHour(),
         ]);
+
+        $mailChannel = $this->mock(MailChannel::class);
+        $mailChannel->shouldReceive('send')
+            ->once()
+            ->withArgs(function ($notifiable, $notification) use ($coach): bool {
+                return $notifiable->is($coach)
+                    && $notification instanceof BusinessEventNotification
+                    && in_array('mail', $notification->via($notifiable), true)
+                    && $notification->notificationType === 'meeting_canceled'
+                    && $notification->targetUrl === route('coach.meetings.index', [], false);
+            });
 
         $response = $this->actingAs($student)->post(route('meetings.cancel', $meeting));
 
         $response->assertRedirect();
         $this->assertSame(MeetingStatus::Canceled, $meeting->fresh()->status);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $coach->id,
+            'type' => BusinessEventNotification::class,
+        ]);
+        $coachNotification = $coach->notifications()->firstOrFail();
+        $this->assertSame('meeting_canceled', $coachNotification->data['notification_type']);
+        $this->assertSame(route('coach.meetings.index', [], false), $coachNotification->data['url']);
+        $this->assertDatabaseMissing('notifications', [
+            'notifiable_id' => $student->id,
+            'type' => BusinessEventNotification::class,
+        ]);
     }
 
     public function test_index_as_coach_only_lists_own_meetings(): void
