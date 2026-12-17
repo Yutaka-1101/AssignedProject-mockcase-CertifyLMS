@@ -12,6 +12,7 @@ use App\Enums\UserStatus;
 use App\Models\Certificate;
 use App\Models\Certification;
 use App\Models\Enrollment;
+use App\Models\EnrollmentGoal;
 use App\Models\EnrollmentStatusLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -152,6 +153,25 @@ final class EnrollmentSeeder extends Seeder
                     'changed_reason' => '新規登録',
                 ],
             );
+
+            if ($index === 0) {
+                EnrollmentGoal::firstOrCreate(
+                    ['enrollment_id' => $enrollment->id, 'title' => '過去問を5年分解く'],
+                    [
+                        'description' => '平日は1年分ずつ進める',
+                        'target_date' => now()->addWeeks(2)->toDateString(),
+                        'achieved_at' => null,
+                    ],
+                );
+                EnrollmentGoal::firstOrCreate(
+                    ['enrollment_id' => $enrollment->id, 'title' => '試験範囲を一周する'],
+                    [
+                        'description' => '教材の未読セクションを読み終える',
+                        'target_date' => now()->subDays(3)->toDateString(),
+                        'achieved_at' => now()->subDay(),
+                    ],
+                );
+            }
         }
     }
 
@@ -201,6 +221,15 @@ final class EnrollmentSeeder extends Seeder
             ]);
 
             $this->seedStatusLogs($enrollment, $pattern['state'], $student);
+
+            EnrollmentGoal::firstOrCreate(
+                ['enrollment_id' => $enrollment->id, 'title' => 'デモ目標: ' . $certification->name],
+                [
+                    'description' => '受講登録ごとの個人目標サンプル',
+                    'target_date' => now()->addDays(7 + $i)->toDateString(),
+                    'achieved_at' => $i % 2 === 0 ? now()->subDays(2) : null,
+                ],
+            );
 
             if ($pattern['state'] === 'passed') {
                 $this->issueCertificate($enrollment, $passedAt);
