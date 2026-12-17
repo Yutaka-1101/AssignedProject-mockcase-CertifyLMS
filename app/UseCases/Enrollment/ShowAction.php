@@ -15,11 +15,18 @@ final class ShowAction
 {
     public function __invoke(Enrollment $enrollment): Enrollment
     {
-        return $enrollment->loadMissing([
+        $enrollment->loadMissing([
             'certification.category',
             'certification.coaches',
             'certificate',
             'latestStatusLog.changedBy',
+            'goals' => fn ($query) => $query->displayOrder(),
         ]);
+
+        foreach ($enrollment->goals as $goal) {
+            $goal->setRelation('enrollment', $enrollment);
+        }
+
+        return $enrollment;
     }
 }

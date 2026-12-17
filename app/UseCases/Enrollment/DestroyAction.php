@@ -27,16 +27,22 @@ final class DestroyAction
      */
     public function __invoke(Enrollment $enrollment): void
     {
-        if ($enrollment->status !== EnrollmentStatus::Learning) {
-            throw EnrollmentInvalidTransitionException::forDestroy();
-        }
-
         DB::transaction(function () use ($enrollment) {
-            $user = $enrollment->user;
+            $lockedEnrollment = Enrollment::query()
+                ->lockForUpdate()
+                ->findOrFail($enrollment->getKey());
 
-            $enrollment->delete();
+            if ($lockedEnrollment->status !== EnrollmentStatus::Learning) {
+                throw EnrollmentInvalidTransitionException::forDestroy();
+            }
 
-            $this->defaultEnrollmentService->resolveAfterStatusChange($user, $enrollment);
+            $user = $lockedEnrollment->user;
+
+            // Enrollment は論理削除だが、仕様に従い配下の目標は連動して物理削除する。
+            $lockedEnrollment->goals()->delete();
+            $lockedEnrollment->delete();
+
+            $this->defaultEnrollmentService->resolveAfterStatusChange($user, $lockedEnrollment);
         });
     }
 }
