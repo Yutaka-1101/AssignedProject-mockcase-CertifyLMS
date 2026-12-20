@@ -302,6 +302,11 @@ class OnboardingTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('meeting_url');
+        $this->assertDatabaseHas('users', [
+            'id' => $invitation->user_id,
+            'status' => UserStatus::Invited->value,
+            'meeting_url' => null,
+        ]);
     }
 
     public function test_store_saves_meeting_url_for_coach_onboarding(): void
