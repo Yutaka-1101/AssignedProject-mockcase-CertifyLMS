@@ -119,6 +119,50 @@ class NotificationControllerTest extends TestCase
         $this->assertNotNull($notification->fresh()->read_at);
     }
 
+    public function test_admin_announcement_notification_opens_full_detail_and_marks_read(): void
+    {
+        $user = User::factory()->student()->inProgress()->create();
+        $body = str_repeat('お知らせの本文です。', 500);
+        $user->notifyNow(new BusinessEventNotification(
+            'admin_announcement',
+            '運営からのお知らせ',
+            $body,
+            route('notifications.index', [], false),
+        ), ['database']);
+        $notification = $user->notifications()->firstOrFail();
+
+        $this->actingAs($user)
+            ->post(route('notifications.markAsRead', $notification->id))
+            ->assertRedirect(route('notifications.show', $notification));
+
+        $this->get(route('notifications.show', $notification))
+            ->assertOk()
+            ->assertViewIs('notifications.show')
+            ->assertSee('運営からのお知らせ')
+            ->assertSee($body);
+
+        $this->assertNotNull($notification->fresh()->read_at);
+    }
+
+    public function test_user_cannot_view_another_users_notification_detail(): void
+    {
+        $owner = User::factory()->student()->inProgress()->create();
+        $other = User::factory()->student()->inProgress()->create();
+        $owner->notifyNow(new BusinessEventNotification(
+            'admin_announcement',
+            '運営からのお知らせ',
+            '本文です。',
+            route('notifications.index', [], false),
+        ), ['database']);
+        $notification = $owner->notifications()->firstOrFail();
+
+        $this->actingAs($other)
+            ->get(route('notifications.show', $notification))
+            ->assertNotFound();
+
+        $this->assertNull($notification->fresh()->read_at);
+    }
+
     public function test_user_cannot_mark_another_users_notification_read(): void
     {
         Mail::fake();
@@ -185,6 +229,7 @@ class NotificationControllerTest extends TestCase
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get(route('notifications.index'))->assertRedirect(route('login'));
+        $this->get(route('notifications.show', 'notification-id'))->assertRedirect(route('login'));
         $this->post(route('notifications.markAsRead', 'notification-id'))
             ->assertRedirect(route('login'));
         $this->post(route('notifications.markAllAsRead'))
