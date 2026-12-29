@@ -30,6 +30,24 @@ final class NotificationController extends Controller
         ]);
     }
 
+    public function show(Request $request, string $notification): View
+    {
+        /** @var DatabaseNotification $ownedNotification */
+        $ownedNotification = $request->user()
+            ->notifications()
+            ->whereKey($notification)
+            ->firstOrFail();
+
+        $request->user()
+            ->unreadNotifications()
+            ->whereKey($ownedNotification->id)
+            ->update(['read_at' => now(), 'updated_at' => now()]);
+
+        return view('notifications.show', [
+            'notification' => $ownedNotification,
+        ]);
+    }
+
     public function markAsRead(Request $request, string $notification): RedirectResponse
     {
         /** @var DatabaseNotification $ownedNotification */
@@ -44,7 +62,9 @@ final class NotificationController extends Controller
             ->whereKey($ownedNotification->id)
             ->update(['read_at' => now(), 'updated_at' => now()]);
 
-        $targetUrl = $ownedNotification->data['url'] ?? route('notifications.index');
+        $targetUrl = ($ownedNotification->data['notification_type'] ?? null) === 'admin_announcement'
+            ? route('notifications.show', $ownedNotification)
+            : ($ownedNotification->data['url'] ?? route('notifications.index'));
 
         return redirect()->to($targetUrl);
     }
